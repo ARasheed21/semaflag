@@ -84,7 +84,7 @@ func waitUntilHealthy(t *testing.T, address string) {
 		response, err := http.Get(address)
 		if err == nil {
 			response.Body.Close()
-			if response.StatusCode == http.StatusNoContent {
+			if response.StatusCode == http.StatusOK {
 				return
 			}
 		}

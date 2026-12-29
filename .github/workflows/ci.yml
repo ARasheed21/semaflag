@@ -66,25 +66,6 @@ jobs:
       - if: always()
         run: docker logs semaflag
 
-  # The hosting test is a separate module, so "./..." above does not reach it.
-  # Delete this job together with spike/hosting.
-  spike:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: spike/hosting
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: spike/hosting/go.mod
-          cache: false
-      - run: go vet ./...
-      - run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
-      - run: go test -race ./...
-      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
-
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5

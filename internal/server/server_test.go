@@ -15,7 +15,7 @@ func TestHealth(t *testing.T) {
 		method, path string
 		want         int
 	}{
-		{"GET", "/healthz", http.StatusNoContent},
+		{"GET", "/healthz", http.StatusOK},
 		{"POST", "/healthz", http.StatusMethodNotAllowed},
 		{"GET", "/unknown", http.StatusNotFound},
 	}

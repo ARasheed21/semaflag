@@ -1,8 +1,8 @@
 # Can free hosting carry it?
 
-**Yes, by estimate: about $3 a month or less out of the $5 allowance, so the
-design stays.** The real bill is checked after the first deployment, because
-part of this estimate is read from a chart.
+**Yes: about $3 a month out of the $5 allowance, with both services always
+awake.** Measured on Railway after the first deployment on 29 December 2026. The
+bill still has to confirm it.
 
 ## Question
 
@@ -37,24 +37,32 @@ outgoing traffic $0.05 per GB, each per month.
 The real service will also hold database connections and more code. At a guess of
 30 MB it would cost about $0.30.
 
-## The marketplace's share
+## Measured on Railway, 29 December 2026
 
-Read from its Railway usage page on 29 December 2026.
+| What | Marketplace | Semaflag |
+| --- | --- | --- |
+| Memory while awake | 258 MB | 17 MB |
+| Processor | 0.015 vCPU | almost none, no traffic yet |
+| Always awake for a month | about $2.80 | about $0.20 |
 
-| What | Result |
-| --- | --- |
-| Average memory, including short peaks | about 0.2 to 0.25 GB |
-| Expected month at that rate | up to about $2.80 |
-| With Semaflag at $0.30 | **up to about $3.10** |
+Together that is **about $3.00**. The marketplace sleeps when nobody visits, so it
+has cost only $0.50 in its first 17 days. Regular checks will end that sleep,
+which is why the always-awake number is the one that counts.
 
-The page does not show when the billing period began. The averages come from
-measuring the chart, so they are rough. The processor chart suggests a longer
-period, which would make the month cheaper, so the higher estimate is used.
+## Limits to remember
+
+- **The project is still on Railway's one-time trial**, which started on 12
+  December 2026 and lasts 30 days. When it ends, [all services
+  stop](https://docs.railway.com/pricing/free-plan), the marketplace included,
+  until the workspace is moved to the Free plan and the services are deployed
+  again. Do this before 11 January 2027.
+- **The Free plan allows 0.5 GB of memory for each service.** The marketplace used
+  at most 268 MB between 27 and 29 December.
 
 ## Still to check
 
-- The real cost, one day and one week after the first deployment. Above a rate
-  of $4 a month, the rule below applies.
+- The real cost one week after the Python SDK starts asking every 10 seconds.
+  Above a rate of $4 a month, the rule below applies.
 
 ## Decision rule
 
