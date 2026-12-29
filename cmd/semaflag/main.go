@@ -47,6 +47,11 @@ func run(ctx context.Context, args []string, getenv func(string) string) error {
 
 	switch args[0] {
 	case "migrate":
+		// The login that owns the tables. The running service should use one
+		// that cannot change the history.
+		if owner := getenv("MIGRATE_DATABASE_URL"); owner != "" {
+			databaseURL = owner
+		}
 		return migrate(ctx, databaseURL)
 	case "serve":
 		port := getenv("PORT")

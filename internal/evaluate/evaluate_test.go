@@ -63,12 +63,14 @@ func TestSharedBuckets(t *testing.T) {
 
 func rolloutFlag(salt string, basisPoints int) *Flag {
 	return &Flag{
-		Type:       Boolean,
-		Enabled:    true,
-		Salt:       salt,
-		OffVariant: "off",
-		Variants:   map[string]any{"on": true, "off": false},
-		Default:    Serve{Rollout: &Rollout{Variant: "on", BasisPoints: basisPoints, Otherwise: "off"}},
+		Type:    Boolean,
+		Enabled: true,
+		Salt:    salt,
+		Settings: Settings{
+			OffVariant: "off",
+			Variants:   map[string]json.RawMessage{"on": json.RawMessage("true"), "off": json.RawMessage("false")},
+			Default:    Serve{Rollout: &Rollout{Variant: "on", BasisPoints: basisPoints, Otherwise: "off"}},
+		},
 	}
 }
 

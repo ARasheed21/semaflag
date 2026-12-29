@@ -16,7 +16,12 @@ func settings(values map[string]string) func(string) string {
 }
 
 func TestMigrateServeAndStop(t *testing.T) {
-	env := map[string]string{"DATABASE_URL": testdb.New(t), "PORT": freePort(t)}
+	owner := testdb.New(t)
+	env := map[string]string{
+		"MIGRATE_DATABASE_URL": owner,
+		"DATABASE_URL":         owner + "&role=semaflag_service",
+		"PORT":                 freePort(t),
+	}
 
 	if err := run(t.Context(), []string{"serve"}, settings(env)); err == nil {
 		t.Fatal("served without its tables")

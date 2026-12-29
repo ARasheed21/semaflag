@@ -74,7 +74,7 @@ This formula was tested on 100,000 random IDs with three different random texts.
 - **Keys are shown once.** Only a SHA-256 hash is stored, which is safe because each key is 32 random bytes.
 - **A stolen SDK key** exposes that environment’s rules, including provider IDs. Create a second key, switch the marketplace to it, then revoke the first.
 - **A stolen admin token** can change every flag. Revoke it with a command on the server, then check the history for its name.
-- **History is protected by the database.** The service’s database user can add history but cannot change or delete it.
+- **History is protected by the database.** The service’s database user can add history but cannot change or delete it. A second database user, used only to update the tables before a deployment, owns them.
 - **IDs only.** A rule value containing `@` is refused. Software cannot recognise a name, so that part relies on you.
 - **Limits.** Repeated failed sign-ins from one address are slowed down, request sizes are capped, and everything uses HTTPS.
 - **Security level.** OWASP ASVS level 1 is proposed as the checklist for this release.

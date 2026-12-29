@@ -8,11 +8,41 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AuditLog struct {
+	ID          int64
+	At          pgtype.Timestamptz
+	Actor       string
+	Action      string
+	Project     string
+	Environment pgtype.Text
+	Flag        pgtype.Text
+	Before      []byte
+	After       []byte
+}
+
 type Environment struct {
 	ID        pgtype.UUID
 	ProjectID pgtype.UUID
 	Key       string
 	CreatedAt pgtype.Timestamptz
+}
+
+type Flag struct {
+	ID        pgtype.UUID
+	ProjectID pgtype.UUID
+	Key       string
+	Type      string
+	Salt      string
+	CreatedAt pgtype.Timestamptz
+}
+
+type FlagConfig struct {
+	FlagID        pgtype.UUID
+	EnvironmentID pgtype.UUID
+	Enabled       bool
+	Settings      []byte
+	Version       int64
+	UpdatedAt     pgtype.Timestamptz
 }
 
 type Project struct {
