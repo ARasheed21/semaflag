@@ -1,8 +1,8 @@
 # Go notes 1: the hosting test
 
-Read [`spike/hosting/main.go`](../../spike/hosting/main.go) from the top. It is a
-small web service that will be deleted, but it already uses the ideas that the
-real one is built on.
+Read [`spike/hosting/main.go`](https://github.com/ARasheed21/semaflag/blob/01115dc461a2f3ff3c42ad725edd51a97e4d7610/spike/hosting/main.go)
+from the top. This small web service has done its job and is deleted, so the link
+shows an older version. The real service is built on the same ideas.
 
 ## One request, step by step
 
@@ -33,6 +33,9 @@ real one is built on.
   The flag rules will be tested the same way.
 
 ## Try it
+
+Get the old version with `git checkout 01115dc`, and return with
+`git checkout main`.
 
 1. Run `go run .` in `spike/hosting`, then open <http://localhost:8080/v1/ruleset>.
 2. Change `GET /healthz` to answer `200` with the text `ok`. Add a test for it.
