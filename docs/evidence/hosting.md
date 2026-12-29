@@ -1,7 +1,8 @@
 # Can free hosting carry it?
 
-**Not settled yet.** Semaflag itself is cheap. The answer depends on how much
-memory the marketplace uses once regular checks keep it awake all month.
+**Yes, by estimate: about $3 a month or less out of the $5 allowance, so the
+design stays.** The real bill is checked after the first deployment, because
+part of this estimate is read from a chart.
 
 ## Question
 
@@ -36,11 +37,24 @@ outgoing traffic $0.05 per GB, each per month.
 The real service will also hold database connections and more code. At a guess of
 30 MB it would cost about $0.30.
 
-## Still to measure
+## The marketplace's share
 
-- The marketplace's average memory, from Railway's usage page. Together both
-  services must average well under 500 MB.
-- The same test on Railway, because its own numbers decide the bill.
+Read from its Railway usage page on 29 December 2026.
+
+| What | Result |
+| --- | --- |
+| Average memory, including short peaks | about 0.2 to 0.25 GB |
+| Expected month at that rate | up to about $2.80 |
+| With Semaflag at $0.30 | **up to about $3.10** |
+
+The page does not show when the billing period began. The averages come from
+measuring the chart, so they are rough. The processor chart suggests a longer
+period, which would make the month cheaper, so the higher estimate is used.
+
+## Still to check
+
+- The real cost, one day and one week after the first deployment. Above a rate
+  of $4 a month, the rule below applies.
 
 ## Decision rule
 
