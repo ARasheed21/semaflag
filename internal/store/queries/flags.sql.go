@@ -172,6 +172,49 @@ func (q *Queries) ListAuditLogs(ctx context.Context, arg ListAuditLogsParams) ([
 	return items, nil
 }
 
+const listFlagConfigs = `-- name: ListFlagConfigs :many
+SELECT flag_configs.environment_id, flags.key, flags.type, flags.salt,
+       flag_configs.enabled, flag_configs.settings
+FROM flag_configs
+JOIN flags ON flags.id = flag_configs.flag_id
+`
+
+type ListFlagConfigsRow struct {
+	EnvironmentID pgtype.UUID
+	Key           string
+	Type          string
+	Salt          string
+	Enabled       bool
+	Settings      []byte
+}
+
+func (q *Queries) ListFlagConfigs(ctx context.Context) ([]ListFlagConfigsRow, error) {
+	rows, err := q.db.Query(ctx, listFlagConfigs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFlagConfigsRow
+	for rows.Next() {
+		var i ListFlagConfigsRow
+		if err := rows.Scan(
+			&i.EnvironmentID,
+			&i.Key,
+			&i.Type,
+			&i.Salt,
+			&i.Enabled,
+			&i.Settings,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockFlagConfig = `-- name: LockFlagConfig :one
 SELECT flag_configs.flag_id, flag_configs.environment_id, flags.type, flags.salt,
        flag_configs.enabled, flag_configs.settings, flag_configs.version

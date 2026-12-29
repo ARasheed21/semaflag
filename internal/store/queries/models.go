@@ -50,3 +50,12 @@ type Project struct {
 	Key       string
 	CreatedAt pgtype.Timestamptz
 }
+
+type SdkKey struct {
+	ID            pgtype.UUID
+	EnvironmentID pgtype.UUID
+	Name          string
+	Hash          []byte
+	CreatedAt     pgtype.Timestamptz
+	RevokedAt     pgtype.Timestamptz
+}

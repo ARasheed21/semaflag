@@ -46,3 +46,9 @@ FROM audit_logs
 WHERE project = sqlc.arg(project) AND flag = sqlc.arg(flag)::text
 ORDER BY id DESC
 LIMIT sqlc.arg(max_rows);
+
+-- name: ListFlagConfigs :many
+SELECT flag_configs.environment_id, flags.key, flags.type, flags.salt,
+       flag_configs.enabled, flag_configs.settings
+FROM flag_configs
+JOIN flags ON flags.id = flag_configs.flag_id;

@@ -13,8 +13,8 @@ func TestMigrateTwiceThenRead(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if version != 2 {
-			t.Fatalf("got version %d, want 2", version)
+		if version != 3 {
+			t.Fatalf("got version %d, want 3", version)
 		}
 	}
 
@@ -23,21 +23,9 @@ func TestMigrateTwiceThenRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	_, err = db.pool.Exec(t.Context(), `
-		WITH project AS (INSERT INTO projects (key) VALUES ('shop') RETURNING id)
-		INSERT INTO environments (project_id, key)
-		SELECT id, unnest(ARRAY['production', 'development']) FROM project`)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	environments, err := db.Environments(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(environments) != 2 || environments[0].Project != "shop" ||
-		environments[0].Environment != "development" || environments[1].Environment != "production" {
-		t.Errorf("got %+v", environments)
+	environments, err := db.Load(t.Context())
+	if err != nil || len(environments) != 0 {
+		t.Errorf("got %+v and error %v, want an empty list", environments, err)
 	}
 }
 

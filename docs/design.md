@@ -35,7 +35,7 @@ Your changes enter on the left. The marketplace only ever reads, on the right.
 1. You run `semactl` to turn the flag off. No confirmation is asked, and it works even if someone else has just changed the flag.
 2. Semaflag saves the new state and the history record in one transaction. Either both are saved or neither is.
 3. After the save, it replaces the rules in memory, and only then tells you it worked.
-4. Within about 10 seconds the SDK asks for changes and receives the new rules. If nothing changed, the answer is an empty “304 Not Modified”.
+4. Within about 10 seconds the SDK asks for changes and receives the new rules. The SDK calls `GET /v1/sdk/rules` with its key and the ETag, a fingerprint of the rules it already has. If nothing changed, the answer is an empty “304 Not Modified”.
 5. The next flag check in the marketplace says off.
 
 Other changes also send the version you were looking at. If someone saved first, yours is refused with a conflict, and you look again.
@@ -71,7 +71,7 @@ This formula was tested on 100,000 random IDs with three different random texts.
 ## Security
 
 - **Two kinds of key.** An SDK key reads the rules of one environment and changes nothing. An admin token makes changes, and its name appears in the history.
-- **Keys are shown once.** Only a SHA-256 hash is stored, which is safe because each key is 32 random bytes.
+- **Keys are shown once.** Only a SHA-256 hash is stored, which is safe because each key is 32 random bytes. SDK keys start with `semaflag_sdk_`, so people and leak scanners recognise them.
 - **A stolen SDK key** exposes that environment’s rules, including provider IDs. Create a second key, switch the marketplace to it, then revoke the first.
 - **A stolen admin token** can change every flag. Revoke it with a command on the server, then check the history for its name.
 - **History is protected by the database.** The service’s database user can add history but cannot change or delete it. A second database user, used only to update the tables before a deployment, owns them.

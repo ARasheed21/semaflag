@@ -18,11 +18,11 @@ const (
 	maxValuesPerCheck = 1000
 )
 
-// InvalidError explains why settings were refused. The text is safe to show to
-// the person who sent them.
+// InvalidError explains why a change was refused. The text is safe to show to
+// the person who asked for it.
 type InvalidError struct{ Reason string }
 
-func (e *InvalidError) Error() string { return "invalid flag: " + e.Reason }
+func (e *InvalidError) Error() string { return "invalid: " + e.Reason }
 
 func invalid(format string, args ...any) error {
 	return &InvalidError{Reason: fmt.Sprintf(format, args...)}
