@@ -24,7 +24,9 @@ The settings live in Railway, because new services [can no longer read
 them](https://docs.railway.com/config-as-code) from a `railway.json` file.
 
 1. In the marketplace's project, add an empty service named `semaflag`.
-2. Add the variable `DATABASE_URL` with the address from Neon.
+2. Add two variables. `MIGRATE_DATABASE_URL` is the address from Neon, whose login
+   owns the tables. `DATABASE_URL` is the same address with the login
+   `semaflag_app`, which cannot change the history (see below).
 3. Set these before connecting the repository, so that the first deployment
    already uses them:
 
@@ -45,6 +47,22 @@ them](https://docs.railway.com/config-as-code) from a `railway.json` file.
 
 Open `https://<your domain>/healthz`. It should show `ok`.
 The log should contain `database is up to date` and then `ready`.
+
+## The login that cannot change the history
+
+Make it once, after the tables exist, in Neon's SQL editor. Do not use Neon's own
+"add role" button: it gives the login rights over every table.
+
+```sql
+CREATE ROLE semaflag_app LOGIN PASSWORD 'a long random password';
+GRANT semaflag_service TO semaflag_app;
+```
+
+The first deployment needs the tables before this login can exist, so start with
+the owner's address in both variables and change `DATABASE_URL` afterwards.
+
+Both addresses are visible to the running service, so this protects the history
+from mistakes and injected SQL, not from someone who takes over the server.
 
 ## What each deployment does
 
