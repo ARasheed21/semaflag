@@ -16,6 +16,15 @@ jobs:
   go:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # a throwaway database
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgres://postgres@localhost:5432/postgres?sslmode=disable
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -27,9 +36,35 @@ jobs:
       - run: go vet ./...
       - name: Staticcheck
         run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+      - name: Generated database code is up to date
+        run: go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.32.0 diff
       - run: go test -race ./...
       - name: Known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  # Runs the same image that is deployed, in the same order as the host does.
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust # a throwaway database
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 2s --health-retries 20
+    env:
+      DATABASE_URL: postgres://postgres@localhost:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t semaflag .
+      - run: docker run --rm --network host -e DATABASE_URL semaflag migrate
+      - run: docker run -d --name semaflag --network host -e DATABASE_URL semaflag
+      - run: curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused http://localhost:8080/healthz
+      - name: Stops cleanly
+        run: docker stop semaflag && test "$(docker inspect -f '{{.State.ExitCode}}' semaflag)" = 0
+      - if: always()
+        run: docker logs semaflag
 
   # The hosting test is a separate module, so "./..." above does not reach it.
   # Delete this job together with spike/hosting.
