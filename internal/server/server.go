@@ -4,6 +4,7 @@ package server
 import (
 	"context"
 	"errors"
+	"io"
 	"net"
 	"net/http"
 	"time"
@@ -15,7 +16,9 @@ func Handler() http.Handler {
 	// The host calls this all day, so it must never reach the database, or the
 	// free database could never sleep.
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusNoContent)
+		// Some text, because a browser shows nothing at all for an empty answer.
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = io.WriteString(w, "ok\n")
 	})
 	return mux
 }

@@ -43,7 +43,7 @@ them](https://docs.railway.com/config-as-code) from a `railway.json` file.
 
 **3. Check it**
 
-Open `https://<your domain>/healthz`. An empty page with status `204` is correct.
+Open `https://<your domain>/healthz`. It should show `ok`.
 The log should contain `database is up to date` and then `ready`.
 
 ## What each deployment does
