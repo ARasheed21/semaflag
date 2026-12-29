@@ -1,0 +1,94 @@
+package main
+
+import (
+	"context"
+	"net"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ARasheed21/semaflag/internal/testdb"
+)
+
+func settings(values map[string]string) func(string) string {
+	return func(name string) string { return values[name] }
+}
+
+func TestMigrateServeAndStop(t *testing.T) {
+	env := map[string]string{"DATABASE_URL": testdb.New(t), "PORT": freePort(t)}
+
+	if err := run(t.Context(), []string{"serve"}, settings(env)); err == nil {
+		t.Fatal("served without its tables")
+	}
+	if err := run(t.Context(), []string{"migrate"}, settings(env)); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	served := make(chan error, 1)
+	go func() { served <- run(ctx, []string{"serve"}, settings(env)) }()
+	waitUntilHealthy(t, "http://127.0.0.1:"+env["PORT"]+"/healthz")
+
+	stop()
+	if err := <-served; err != nil {
+		t.Errorf("stopping gave an error: %v", err)
+	}
+}
+
+func TestRunRefusesBadSettings(t *testing.T) {
+	const password = "do-not-print-me"
+	tests := []struct {
+		name, databaseURL string
+		args              []string
+	}{
+		{"no command", "postgres://localhost/x", nil},
+		{"unknown command", "postgres://localhost/x", []string{"delete"}},
+		{"no database", "", []string{"serve"}},
+		{"invalid address", "postgres://me:" + password + "@localhost:port/x", []string{"serve"}},
+		{"nothing listening", "postgres://me:" + password + "@127.0.0.1:1/x", []string{"serve"}},
+		{"nothing listening for migrate", "postgres://me:" + password + "@127.0.0.1:1/x", []string{"migrate"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := run(t.Context(), tt.args, settings(map[string]string{"DATABASE_URL": tt.databaseURL}))
+			if err == nil {
+				t.Fatal("no error")
+			}
+			// The error is logged, so it must not contain the password.
+			if strings.Contains(err.Error(), password) {
+				t.Error("the error contains the database password")
+			}
+		})
+	}
+}
+
+func freePort(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	_, port, err := net.SplitHostPort(listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return port
+}
+
+func waitUntilHealthy(t *testing.T, address string) {
+	t.Helper()
+	for range 100 {
+		response, err := http.Get(address)
+		if err == nil {
+			response.Body.Close()
+			if response.StatusCode == http.StatusNoContent {
+				return
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("the service did not become healthy within 5 seconds")
+}

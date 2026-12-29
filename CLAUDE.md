@@ -5,11 +5,13 @@ has to differ from them, update them in the same pull request.
 
 ## Commands
 
-Until the service exists, run these in `spike/hosting`:
-
 - Test: `go test -race ./...` (without a C compiler: `go test ./...`)
 - One test: `go test -run TestName ./...`
 - Format and vet: `gofmt -l .` and `go vet ./...`
+- After changing SQL: `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.32.0 generate`
+
+Database tests are skipped unless `TEST_DATABASE_URL` names a PostgreSQL server
+where new databases can be created.
 
 ## Rules
 
