@@ -76,6 +76,7 @@ func TestRunRefusesBadSettings(t *testing.T) {
 	}{
 		{"no command", "postgres://localhost/x", nil},
 		{"unknown command", "postgres://localhost/x", []string{"delete"}},
+		{"a secret pasted as the command", "postgres://localhost/x", []string{password}},
 		{"token without a name", "postgres://localhost/x", []string{"token", "create"}},
 		{"unknown token command", "postgres://localhost/x", []string{"token", "show", "ahmed"}},
 		{"no database", "", []string{"serve"}},
@@ -89,9 +90,9 @@ func TestRunRefusesBadSettings(t *testing.T) {
 			if err == nil {
 				t.Fatal("no error")
 			}
-			// The error is logged, so it must not contain the password.
+			// The error is logged, so it must not contain a secret.
 			if strings.Contains(err.Error(), password) {
-				t.Error("the error contains the database password")
+				t.Error("the error contains a secret")
 			}
 		})
 	}

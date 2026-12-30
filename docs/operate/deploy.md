@@ -68,16 +68,33 @@ from mistakes and injected SQL, not from someone who takes over the server.
 
 An admin token will let its holder change every flag, once the management API
 exists. Create and revoke tokens on your own computer, with the owner's address
-(the one in `MIGRATE_DATABASE_URL`). In PowerShell, from the repository:
+(the one in `MIGRATE_DATABASE_URL`). Use PowerShell, in the repository's folder,
+and run one block at a time.
+
+**1. Give the address.** Run this line alone, then paste the address when it asks.
+`Read-Host` keeps the password out of PowerShell's saved command history.
 
 ```powershell
 $env:MIGRATE_DATABASE_URL = Read-Host "Owner's address"
-go run ./cmd/semaflag token create ahmed
-go run ./cmd/semaflag token revoke ahmed
-Remove-Item Env:MIGRATE_DATABASE_URL
 ```
 
-`Read-Host` keeps the password out of PowerShell's saved command history.
+**2. Create a token**
+
+```powershell
+go run ./cmd/semaflag token create ahmed
+```
+
+**Or revoke one,** only when it must stop working. This cannot be undone.
+
+```powershell
+go run ./cmd/semaflag token revoke ahmed
+```
+
+**3. Forget the address,** every time you finish.
+
+```powershell
+Remove-Item Env:MIGRATE_DATABASE_URL
+```
 
 The token is shown once, so put it in a password manager straight away. Each name
 works once, even after revoking: to replace a token, choose a new name such as

@@ -82,7 +82,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, out io.
 		}
 		return serve(ctx, databaseURL, port)
 	default:
-		return fmt.Errorf("unknown command %q, use migrate, serve or token", args[0])
+		// Not repeated, because it may be a pasted token and errors are logged.
+		return errUsage
 	}
 }
 
