@@ -8,3 +8,9 @@ id = "semaflag-sdk-key"
 description = "Semaflag SDK key"
 regex = '''semaflag_sdk_[A-Za-z0-9_-]{43}'''
 keywords = ["semaflag_sdk_"]
+
+[[rules]]
+id = "semaflag-admin-token"
+description = "Semaflag admin token"
+regex = '''semaflag_admin_[A-Za-z0-9_-]{43}'''
+keywords = ["semaflag_admin_"]
