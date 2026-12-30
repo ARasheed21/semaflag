@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/ARasheed21/semaflag/internal/rules"
 )
 
 func TestHealth(t *testing.T) {
@@ -22,7 +24,7 @@ func TestHealth(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.method+" "+tt.path, func(t *testing.T) {
 			response := httptest.NewRecorder()
-			Handler().ServeHTTP(response, httptest.NewRequest(tt.method, tt.path, nil))
+			Handler(&rules.Memory{}).ServeHTTP(response, httptest.NewRequest(tt.method, tt.path, nil))
 			if response.Code != tt.want {
 				t.Errorf("got %d, want %d", response.Code, tt.want)
 			}

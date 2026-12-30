@@ -79,8 +79,3 @@ func Open(ctx context.Context, databaseURL string) (*Store, error) {
 
 // Close waits for running queries and closes every connection.
 func (s *Store) Close() { s.pool.Close() }
-
-// Environments lists every environment of every project.
-func (s *Store) Environments(ctx context.Context) ([]queries.ListEnvironmentsRow, error) {
-	return s.queries.ListEnvironments(ctx)
-}

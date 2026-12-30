@@ -12,15 +12,22 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
+	"github.com/ARasheed21/semaflag/internal/rules"
 	"github.com/ARasheed21/semaflag/internal/server"
 	"github.com/ARasheed21/semaflag/internal/store"
 )
 
 // startLimit covers a free database that has to wake up first.
 const startLimit = 30 * time.Second
+
+// During a deployment the old copy of the service can still save a change after
+// the new copy has read the rules. Rereading twice picks that up. Rereading
+// forever would keep the free database awake.
+var rereadAfter = []time.Duration{time.Minute, 5 * time.Minute}
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, nil)))
@@ -85,15 +92,24 @@ func serve(ctx context.Context, databaseURL, port string) error {
 
 	// Requests are accepted only after this works, so the host keeps the old
 	// version running when a new one cannot read its data.
-	environments, err := db.Environments(starting)
-	if err != nil {
-		return fmt.Errorf("load environments: %w", err)
+	memory := &rules.Memory{}
+	if err := memory.Reload(starting, db.Load); err != nil {
+		return err
 	}
 
 	listener, err := net.Listen("tcp", ":"+port)
 	if err != nil {
 		return err
 	}
-	slog.Info("ready", "port", port, "environments", len(environments))
-	return server.Serve(ctx, listener, server.Handler())
+	slog.Info("ready", "port", port, "environments", memory.Environments())
+
+	// Deferred calls run last to first: stop rereading, wait for it to end, and
+	// only then close the database above.
+	var rereading sync.WaitGroup
+	defer rereading.Wait()
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	rereading.Go(func() { memory.ReloadAfter(ctx, db.Load, rereadAfter...) })
+
+	return server.Serve(ctx, listener, server.Handler(memory))
 }

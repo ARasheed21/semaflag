@@ -1,0 +1,10 @@
+# Adds our own keys to what the scanner already knows. This repository is
+# public, so a key pasted by mistake must fail the check.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "semaflag-sdk-key"
+description = "Semaflag SDK key"
+regex = '''semaflag_sdk_[A-Za-z0-9_-]{43}'''
+keywords = ["semaflag_sdk_"]
