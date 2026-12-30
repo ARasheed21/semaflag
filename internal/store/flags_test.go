@@ -196,7 +196,6 @@ func TestValidate(t *testing.T) {
 		want string // part of the reason, or empty if it is allowed
 	}{
 		{"allowed", func(s *evaluate.Settings) { s.Rules = []evaluate.Rule{rule("a", "p1", "p2")} }, ""},
-		{"email address", func(s *evaluate.Settings) { s.Rules = []evaluate.Rule{rule("a", "someone@example.com")} }, "email"},
 		{"same rule id twice", func(s *evaluate.Settings) { s.Rules = []evaluate.Rule{rule("a", "p1"), rule("a", "p2")} }, "id"},
 		{"rule without id", func(s *evaluate.Settings) { s.Rules = []evaluate.Rule{rule("", "p1")} }, "id"},
 		{"unknown variant", func(s *evaluate.Settings) { s.Default.Variant = "gone" }, "gone"},
@@ -227,4 +226,77 @@ func TestValidate(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestEmailsNeverReachTheHistory(t *testing.T) {
+	const email = "someone@example.com"
+	withRule := func(id, attribute, value string) func(*evaluate.Settings) {
+		return func(s *evaluate.Settings) {
+			s.Rules = []evaluate.Rule{{ID: id, Serve: evaluate.Serve{Variant: "on"}, Conditions: []evaluate.Condition{
+				{Attribute: attribute, Operator: evaluate.In, Values: []any{value}},
+			}}}
+		}
+	}
+	tests := []struct {
+		name string
+		edit func(*evaluate.Settings)
+		want string // the part that the reason must name
+	}{
+		{"rule id", withRule(email, "provider", "p1"), "rule 1: the id"},
+		{"attribute name", withRule("a", email, "p1"), "rule 1: an attribute"},
+		{"compared value", withRule("a", "provider", email), "rule 1: a value"},
+		{"variant name", func(s *evaluate.Settings) { s.Variants[email] = json.RawMessage("true") }, "variant name"},
+		// These two are also wrong in another way, whose reason quotes the name.
+		{"variant name with a wrong value", func(s *evaluate.Settings) { s.Variants[email] = json.RawMessage(`"yes"`) }, "variant name"},
+		{"variant that does not exist", func(s *evaluate.Settings) { s.Default.Variant = email }, "contains @"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			settings := onOff()
+			tt.edit(&settings)
+			err := validate(evaluate.Boolean, &settings)
+			var refused *InvalidError
+			if !errors.As(err, &refused) {
+				t.Fatalf("got %v, want InvalidError", err)
+			}
+			if !strings.Contains(refused.Reason, tt.want) {
+				t.Errorf("got %q, want a reason with %q", refused.Reason, tt.want)
+			}
+			if strings.Contains(refused.Reason, email) {
+				t.Errorf("the reason repeats the email address: %q", refused.Reason)
+			}
+		})
+	}
+
+	t.Run("nothing is saved", func(t *testing.T) {
+		db := openWithFlag(t)
+		for _, tt := range tests {
+			settings := onOff()
+			tt.edit(&settings)
+			var refused *InvalidError
+			if err := db.CreateFlag(t.Context(), "ahmed", "shop", "second", evaluate.Boolean, settings); !errors.As(err, &refused) {
+				t.Errorf("create with %s: got %v, want InvalidError", tt.name, err)
+			}
+			if _, err := db.UpdateFlag(t.Context(), "ahmed", production, 1, true, settings); !errors.As(err, &refused) {
+				t.Errorf("update with %s: got %v, want InvalidError", tt.name, err)
+			}
+		}
+		if changes := history(t, db); len(changes) != 1 {
+			t.Errorf("the flag has %d history records, want only its creation", len(changes))
+		}
+		changes, err := db.History(t.Context(), "shop", "second", 100)
+		if err != nil || len(changes) != 0 {
+			t.Errorf("the refused flag has %d history records and error %v, want none", len(changes), err)
+		}
+	})
+
+	t.Run("content may contain @", func(t *testing.T) {
+		settings := onOff()
+		settings.Variants = map[string]json.RawMessage{
+			"on": json.RawMessage(`"help@example.com"`), "off": json.RawMessage(`""`),
+		}
+		if err := validate(evaluate.String, &settings); err != nil {
+			t.Errorf("refused: %v", err)
+		}
+	})
 }
