@@ -46,7 +46,7 @@ The steps run in this order, and the first match wins:
 
 1. An override in the application’s settings is used if there is one.
 2. If there are no rules yet, the flag is unknown, or its type is wrong, the default in the code is used.
-3. If the flag is off, everyone gets its off value, even if this version of the SDK does not understand its rules.
+3. If the flag is off and its off value exists, everyone gets that value, even if this version of the SDK does not understand its rules.
 4. If the flag contains anything this version does not understand, or its settings are broken (for example, a value that does not exist), the default in the code is used.
 5. The first rule whose conditions all match decides.
 6. If no rule matches, the flag’s own default decides.

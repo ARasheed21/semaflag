@@ -12,7 +12,7 @@ Read it in this order:
 
 1. Is the flag missing? The application uses the default in its own code.
 2. Does the code expect another type? The same.
-3. Is the flag off? Everyone gets the off value.
+3. Is the flag off, and does its off value exist? Everyone gets that value.
 4. Does it contain something this version does not understand? The application
    uses the default in its own code.
 5. The first rule whose conditions all match decides.
