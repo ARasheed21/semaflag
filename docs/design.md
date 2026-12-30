@@ -64,6 +64,7 @@ This formula was tested on 100,000 random IDs with three different random texts.
 | The marketplace restarts while Semaflag is down | The default in the code | A stopped flag can come back on. Already accepted for `price-suggestions` |
 | A saved rule is invalid | No change | The whole change is refused before saving |
 | A saved rule is valid but wrong | The wrong people get the feature | Preview shows it before saving. Turn the flag off, or restore the earlier settings from history |
+| You stop a flag while Semaflag rereads the database | It stops as usual | The stop goes into memory at once. The reread is based on older rules, so it is thrown away and done again |
 | The connection breaks during a save | Either old or new state | Semaflag rereads the database and tells you which one was saved |
 | A deployment runs two copies briefly | Possibly older rules, for up to 5 minutes | The new copy rereads the database 1 and 5 minutes after starting |
 | The database is lost | No change while applications keep running | Restore from the daily backup |

@@ -21,6 +21,8 @@ type Environment struct {
 
 // SavedFlag is one flag as it is saved for one environment.
 type SavedFlag struct {
+	// Version grows with every change, so the newer of two copies is known.
+	Version  int64
 	Type     evaluate.ValueType
 	Salt     string
 	Enabled  bool
@@ -51,7 +53,7 @@ func (s *Store) Load(ctx context.Context) ([]Environment, error) {
 		}
 		for _, flag := range flags {
 			byID[flag.EnvironmentID].Flags[flag.Key] = SavedFlag{
-				Type: evaluate.ValueType(flag.Type), Salt: flag.Salt, Enabled: flag.Enabled, Settings: flag.Settings,
+				Version: flag.Version, Type: evaluate.ValueType(flag.Type), Salt: flag.Salt, Enabled: flag.Enabled, Settings: flag.Settings,
 			}
 		}
 

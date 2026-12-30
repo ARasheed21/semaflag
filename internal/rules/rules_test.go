@@ -159,3 +159,211 @@ func TestReadWhileReloading(t *testing.T) {
 	close(done)
 	readers.Wait()
 }
+
+// flagAt is the flag that environment makes, at one version.
+func flagAt(version int64, enabled bool) store.SavedFlag {
+	flag := environment("", enabled).Flags["new-checkout"]
+	flag.Version = version
+	return flag
+}
+
+var checkout = store.FlagRef{Project: "shop", Environment: "production", Flag: "new-checkout"}
+
+func put(t *testing.T, m *Memory, ref store.FlagRef, flag store.SavedFlag) {
+	t.Helper()
+	if err := m.PutFlag(ref, flag); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func isOn(t *testing.T, m *Memory, key, flag string) bool {
+	t.Helper()
+	var document struct {
+		Flags map[string]struct{ Enabled bool }
+	}
+	if err := json.Unmarshal(find(t, m, key).Body, &document); err != nil {
+		t.Fatal(err)
+	}
+	saved, ok := document.Flags[flag]
+	if !ok {
+		t.Fatalf("no flag %s in memory", flag)
+	}
+	return saved.Enabled
+}
+
+// duringReload runs change while a reload is paused with rules that it read
+// before the change. The second time, the reload reads after.
+func duringReload(t *testing.T, m *Memory, before, after store.Environment, change func()) {
+	t.Helper()
+	reading, resume := make(chan struct{}), make(chan struct{})
+	reads := 0
+	finished := make(chan error, 1)
+	go func() {
+		finished <- m.Reload(t.Context(), func(context.Context) ([]store.Environment, error) {
+			if reads++; reads > 1 {
+				return []store.Environment{after}, nil
+			}
+			close(reading)
+			<-resume
+			return []store.Environment{before}, nil
+		})
+	}()
+	<-reading
+
+	changed := make(chan struct{})
+	go func() { change(); close(changed) }()
+	select {
+	case <-changed:
+	case <-time.After(100 * time.Millisecond):
+		t.Error("the change waited for the reload")
+	}
+	close(resume)
+	<-changed
+	if err := <-finished; err != nil {
+		t.Fatal(err)
+	}
+	if reads != 2 {
+		t.Errorf("read the rules %d times, want 2", reads)
+	}
+}
+
+// PRD requirement R4: a stop never waits for a reload and is never undone by it.
+func TestStopDuringReload(t *testing.T) {
+	on, off := environment("a", true), environment("a", false)
+	on.Flags["new-checkout"], off.Flags["new-checkout"] = flagAt(1, true), flagAt(2, false)
+	// Something that only the database knows, to see that the reload still counts.
+	off.Flags["other"] = flagAt(1, true)
+
+	var m Memory
+	reload(t, &m, always(on))
+	duringReload(t, &m, on, off, func() {
+		put(t, &m, checkout, flagAt(2, false))
+		if isOn(t, &m, "a", "new-checkout") {
+			t.Error("the stop is not in memory while the reload is running")
+		}
+	})
+	if isOn(t, &m, "a", "new-checkout") {
+		t.Error("the reload undid the stop")
+	}
+	if !isOn(t, &m, "a", "other") {
+		t.Error("the reload was lost")
+	}
+}
+
+func TestRevokedKeyStaysRevoked(t *testing.T) {
+	both, one := environment("a", true), environment("a", true)
+	both.Keys = append(both.Keys, store.HashKey("b"))
+	for name, inMemory := range map[string]store.Environment{
+		"known key": both,
+		// The old copy of the service made it during a deployment.
+		"key that only the reload has seen": one,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var m Memory
+			reload(t, &m, always(inMemory))
+			gone := func(when string) {
+				if _, ok := m.Find("b"); ok {
+					t.Errorf("the revoked key works %s", when)
+				}
+				find(t, &m, "a")
+			}
+			duringReload(t, &m, both, one, func() {
+				m.RevokeKey(store.HashKey("b"))
+				gone("during the reload")
+			})
+			gone("after the reload")
+			put(t, &m, checkout, flagAt(2, false))
+			gone("after a flag changed")
+		})
+	}
+}
+
+func TestNewerVersionStays(t *testing.T) {
+	var m Memory
+	reload(t, &m, always(environment("a", true)))
+	put(t, &m, checkout, flagAt(3, false))
+	stopped := find(t, &m, "a")
+	put(t, &m, checkout, flagAt(2, true))
+	if find(t, &m, "a") != stopped {
+		t.Error("an older version replaced a newer one")
+	}
+	put(t, &m, checkout, flagAt(4, true))
+	if !isOn(t, &m, "a", "new-checkout") {
+		t.Error("a newer version was ignored")
+	}
+}
+
+func TestPutFlagChangesNothingElse(t *testing.T) {
+	development := environment("dev", true)
+	development.Name = "development"
+	var m Memory
+	reload(t, &m, always(environment("a", true), development))
+	before := find(t, &m, "dev")
+
+	other := checkout
+	other.Flag = "other"
+	put(t, &m, other, flagAt(1, false))
+	if !isOn(t, &m, "a", "new-checkout") || isOn(t, &m, "a", "other") {
+		t.Error("adding a flag changed another one")
+	}
+	if find(t, &m, "dev") != before {
+		t.Error("a change in production reached development")
+	}
+
+	production := find(t, &m, "a")
+	if err := m.PutFlag(checkout, store.SavedFlag{Version: 9, Settings: json.RawMessage(`[]`)}); err == nil {
+		t.Error("unreadable settings gave no error")
+	}
+	if find(t, &m, "a") != production {
+		t.Error("a refused change reached memory")
+	}
+}
+
+// A changed flag must give the same document as a reload would. Otherwise every
+// application downloads the rules again after a restart.
+func TestPutFlagMatchesReload(t *testing.T) {
+	var changed, reloaded Memory
+	reload(t, &changed, always(environment("a", true)))
+	put(t, &changed, checkout, flagAt(2, false))
+	reload(t, &reloaded, always(environment("a", false)))
+	if find(t, &changed, "a").ETag != find(t, &reloaded, "a").ETag {
+		t.Error("the same rules have two ETags")
+	}
+}
+
+// Many changes at the same moment: none may be lost.
+func TestChangesAtTheSameTime(t *testing.T) {
+	var m Memory
+	reload(t, &m, always(environment("a", true)))
+	var changes sync.WaitGroup
+	for i := range 50 {
+		changes.Go(func() {
+			ref := checkout
+			ref.Flag = fmt.Sprintf("flag-%d", i)
+			if err := m.PutFlag(ref, flagAt(1, true)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	changes.Wait()
+	for i := range 50 {
+		isOn(t, &m, "a", fmt.Sprintf("flag-%d", i))
+	}
+}
+
+func TestReloadStopsWhenToldTo(t *testing.T) {
+	var m Memory
+	ctx, stop := context.WithCancel(t.Context())
+	version := int64(0)
+	err := m.Reload(ctx, func(context.Context) ([]store.Environment, error) {
+		// Every read is disturbed by another change.
+		if version++; version == 3 {
+			stop()
+		}
+		put(t, &m, checkout, flagAt(version, false))
+		return nil, nil
+	})
+	if !errors.Is(err, context.Canceled) || version != 3 {
+		t.Errorf("got %v after %d reads", err, version)
+	}
+}

@@ -49,6 +49,6 @@ LIMIT sqlc.arg(max_rows);
 
 -- name: ListFlagConfigs :many
 SELECT flag_configs.environment_id, flags.key, flags.type, flags.salt,
-       flag_configs.enabled, flag_configs.settings
+       flag_configs.enabled, flag_configs.settings, flag_configs.version
 FROM flag_configs
 JOIN flags ON flags.id = flag_configs.flag_id;
