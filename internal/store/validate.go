@@ -31,7 +31,14 @@ func invalid(format string, args ...any) error {
 // validate is stricter than the check made while deciding: it also refuses
 // settings that would work but should never be saved.
 func validate(valueType evaluate.ValueType, settings *evaluate.Settings) error {
+	if err := refuseEmails(settings); err != nil {
+		return err
+	}
 	if err := settings.Validate(); err != nil {
+		if strings.Contains(err.Error(), "@") {
+			// The reason quotes what was sent, and reasons may reach a log.
+			return invalid("the settings use an unknown name that contains @")
+		}
 		return invalid("%s", err)
 	}
 	if len(settings.Variants) > maxVariants {
@@ -63,19 +70,41 @@ func validate(valueType evaluate.ValueType, settings *evaluate.Settings) error {
 	return nil
 }
 
+// refuseEmails exists because the history can never be deleted, so an email
+// address in it could never be removed. It runs before the other checks, whose
+// reasons may quote a name. The content of a variant may contain @, because a
+// support address there can be right.
+func refuseEmails(settings *evaluate.Settings) error {
+	const advice = "contains @. Never use email addresses"
+	for name := range settings.Variants {
+		if strings.Contains(name, "@") {
+			return invalid("a variant name %s", advice)
+		}
+	}
+	for i, rule := range settings.Rules {
+		if strings.Contains(rule.ID, "@") {
+			return invalid("rule %d: the id %s", i+1, advice)
+		}
+		for _, condition := range rule.Conditions {
+			if strings.Contains(condition.Attribute, "@") {
+				return invalid("rule %d: an attribute name %s", i+1, advice)
+			}
+			for _, value := range condition.Values {
+				if text, ok := value.(string); ok && strings.Contains(text, "@") {
+					return invalid("rule %d: a value %s", i+1, advice)
+				}
+			}
+		}
+	}
+	return nil
+}
+
 func validateCondition(condition evaluate.Condition) error {
 	if condition.Attribute == "" {
 		return fmt.Errorf("a condition needs an attribute")
 	}
 	if len(condition.Values) > maxValuesPerCheck {
 		return fmt.Errorf("a condition has more than %d values", maxValuesPerCheck)
-	}
-	for _, value := range condition.Values {
-		// The history can never be deleted, so an email address in it could
-		// never be removed.
-		if text, ok := value.(string); ok && strings.Contains(text, "@") {
-			return fmt.Errorf("a value contains @. Use IDs, never email addresses")
-		}
 	}
 	return nil
 }
