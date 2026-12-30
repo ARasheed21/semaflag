@@ -19,6 +19,14 @@ type KeyHash [sha256.Size]byte
 // HashKey prepares a key for saving or for looking it up.
 func HashKey(key string) KeyHash { return sha256.Sum256([]byte(key)) }
 
+// newKey makes a key from 32 random bytes, and the hash to save.
+func newKey(prefix string) (string, KeyHash) {
+	secret := make([]byte, 32)
+	_, _ = rand.Read(secret) // never fails: Go stops the program instead
+	key := prefix + base64.RawURLEncoding.EncodeToString(secret)
+	return key, HashKey(key)
+}
+
 // sdkKeyPrefix lets people, and tools that search for leaked secrets, recognise
 // the key.
 const sdkKeyPrefix = "semaflag_sdk_"
@@ -26,10 +34,7 @@ const sdkKeyPrefix = "semaflag_sdk_"
 // CreateSDKKey makes a key that reads the rules of one environment. The key is
 // returned this one time and cannot be read again.
 func (s *Store) CreateSDKKey(ctx context.Context, actor, project, environment, name string) (id, key string, err error) {
-	secret := make([]byte, 32)
-	_, _ = rand.Read(secret) // never fails: Go stops the program instead
-	key = sdkKeyPrefix + base64.RawURLEncoding.EncodeToString(secret)
-	hash := HashKey(key)
+	key, hash := newKey(sdkKeyPrefix)
 
 	err = s.change(ctx, func(q *queries.Queries) error {
 		saved, err := q.CreateSDKKey(ctx, queries.CreateSDKKeyParams{

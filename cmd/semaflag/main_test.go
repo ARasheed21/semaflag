@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"io"
 	"net"
 	"net/http"
 	"strings"
@@ -23,22 +24,47 @@ func TestMigrateServeAndStop(t *testing.T) {
 		"PORT":                 freePort(t),
 	}
 
-	if err := run(t.Context(), []string{"serve"}, settings(env)); err == nil {
+	if err := run(t.Context(), []string{"serve"}, settings(env), io.Discard); err == nil {
 		t.Fatal("served without its tables")
 	}
-	if err := run(t.Context(), []string{"migrate"}, settings(env)); err != nil {
+	if err := run(t.Context(), []string{"migrate"}, settings(env), io.Discard); err != nil {
 		t.Fatal(err)
 	}
 
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	served := make(chan error, 1)
-	go func() { served <- run(ctx, []string{"serve"}, settings(env)) }()
+	go func() { served <- run(ctx, []string{"serve"}, settings(env), io.Discard) }()
 	waitUntilHealthy(t, "http://127.0.0.1:"+env["PORT"]+"/healthz")
 
 	stop()
 	if err := <-served; err != nil {
 		t.Errorf("stopping gave an error: %v", err)
+	}
+}
+
+func TestTokenCommand(t *testing.T) {
+	env := settings(map[string]string{"MIGRATE_DATABASE_URL": testdb.New(t)})
+	if err := run(t.Context(), []string{"migrate"}, env, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	if err := run(t.Context(), []string{"token", "create", "ahmed"}, env, &out); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(out.String(), "semaflag_admin_") != 1 {
+		t.Error("creating must show the token exactly once")
+	}
+	if err := run(t.Context(), []string{"token", "revoke", "ahmed"}, env, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	// Someone may paste the token where the name belongs, and errors are logged.
+	token, _, _ := strings.Cut(out.String(), "\n")
+	for _, action := range []string{"create", "revoke"} {
+		err := run(t.Context(), []string{"token", action, token}, env, io.Discard)
+		if err == nil || strings.Contains(err.Error(), token) {
+			t.Errorf("%s must fail without repeating what was typed", action)
+		}
 	}
 }
 
@@ -50,6 +76,8 @@ func TestRunRefusesBadSettings(t *testing.T) {
 	}{
 		{"no command", "postgres://localhost/x", nil},
 		{"unknown command", "postgres://localhost/x", []string{"delete"}},
+		{"token without a name", "postgres://localhost/x", []string{"token", "create"}},
+		{"unknown token command", "postgres://localhost/x", []string{"token", "show", "ahmed"}},
 		{"no database", "", []string{"serve"}},
 		{"invalid address", "postgres://me:" + password + "@localhost:port/x", []string{"serve"}},
 		{"nothing listening", "postgres://me:" + password + "@127.0.0.1:1/x", []string{"serve"}},
@@ -57,7 +85,7 @@ func TestRunRefusesBadSettings(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := run(t.Context(), tt.args, settings(map[string]string{"DATABASE_URL": tt.databaseURL}))
+			err := run(t.Context(), tt.args, settings(map[string]string{"DATABASE_URL": tt.databaseURL}), io.Discard)
 			if err == nil {
 				t.Fatal("no error")
 			}

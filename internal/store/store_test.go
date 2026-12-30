@@ -13,8 +13,8 @@ func TestMigrateTwiceThenRead(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if version != 3 {
-			t.Fatalf("got version %d, want 3", version)
+		if version != 4 {
+			t.Fatalf("got version %d, want 4", version)
 		}
 	}
 

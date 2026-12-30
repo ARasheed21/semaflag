@@ -64,6 +64,31 @@ the owner's address in both variables and change `DATABASE_URL` afterwards.
 Both addresses are visible to the running service, so this protects the history
 from mistakes and injected SQL, not from someone who takes over the server.
 
+## Admin tokens
+
+An admin token will let its holder change every flag, once the management API
+exists. Create and revoke tokens on your own computer, with the owner's address
+(the one in `MIGRATE_DATABASE_URL`). In PowerShell, from the repository:
+
+```powershell
+$env:MIGRATE_DATABASE_URL = Read-Host "Owner's address"
+go run ./cmd/semaflag token create ahmed
+go run ./cmd/semaflag token revoke ahmed
+Remove-Item Env:MIGRATE_DATABASE_URL
+```
+
+`Read-Host` keeps the password out of PowerShell's saved command history.
+
+The token is shown once, so put it in a password manager straight away. Each name
+works once, even after revoking: to replace a token, choose a new name such as
+`ahmed-2`.
+
+| What you see | Meaning |
+| --- | --- |
+| `already exists` | The name was used before, perhaps by a revoked token |
+| `not found` | No working token has this name |
+| `permission denied` | This is the service's address, not the owner's |
+
 ## What each deployment does
 
 1. Railway builds the `Dockerfile`.

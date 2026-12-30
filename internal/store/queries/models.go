@@ -8,6 +8,13 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AdminToken struct {
+	Name      string
+	Hash      []byte
+	CreatedAt pgtype.Timestamptz
+	RevokedAt pgtype.Timestamptz
+}
+
 type AuditLog struct {
 	ID          int64
 	At          pgtype.Timestamptz
