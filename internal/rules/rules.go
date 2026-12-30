@@ -121,6 +121,9 @@ func (m *Memory) Reload(ctx context.Context, load Load) error {
 // PutFlag puts one flag in memory, exactly as it was just saved. It does nothing
 // if memory already has this version or a newer one, because two changes can
 // arrive here in another order than they were saved.
+//
+// Take the settings from the database, not from the request. PostgreSQL reorders
+// JSON names, so the same settings would otherwise have two ETags.
 func (m *Memory) PutFlag(ref store.FlagRef, flag store.SavedFlag) error {
 	where := place{ref.Project, ref.Environment}
 	return m.replace(func(old *snapshot) (*snapshot, error) {
@@ -159,6 +162,13 @@ func (m *Memory) RevokeKey(hash store.KeyHash) {
 // ReloadAfter reloads once after each delay, counted from now, until ctx is
 // cancelled. The delays must be in increasing order.
 func (m *Memory) ReloadAfter(ctx context.Context, load Load, delays ...time.Duration) {
+	limited := func(ctx context.Context) ([]store.Environment, error) {
+		// For each try, not for all together: a reload that starts again because
+		// of a change must not run out of time because of it.
+		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		return load(ctx)
+	}
 	start := time.Now()
 	for _, delay := range delays {
 		select {
@@ -166,16 +176,10 @@ func (m *Memory) ReloadAfter(ctx context.Context, load Load, delays ...time.Dura
 			return
 		case <-time.After(time.Until(start.Add(delay))):
 		}
-		if err := m.reloadWithLimit(ctx, load); err != nil && ctx.Err() == nil {
+		if err := m.Reload(ctx, limited); err != nil && ctx.Err() == nil {
 			slog.Error("could not reread the rules, keeping the ones in memory", "error", err)
 		}
 	}
-}
-
-func (m *Memory) reloadWithLimit(ctx context.Context, load Load) error {
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	return m.Reload(ctx, load)
 }
 
 func newRuleSet(where place, flags map[string]store.SavedFlag) (*ruleSet, error) {

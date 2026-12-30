@@ -17,6 +17,6 @@ the newer of two changes stays, whichever arrives first.
 must name the snapshot they started from, and is refused if it is no longer the
 current one. This needs no lock, so nothing can wait for one.
 
-**What we give up.** Rereads are repeated when changes arrive. If changes never
-paused for the 30 seconds that a reread may take, it would give up and log an
-error, and memory would keep the changes it was given directly.
+**What we give up.** Rereads are repeated when changes arrive. Each try has its own
+30 seconds, so a reread that is overtaken again and again ends only when the
+changes pause. Meanwhile memory has every change it was given directly.

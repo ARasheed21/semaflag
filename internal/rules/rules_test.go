@@ -133,7 +133,7 @@ func TestReloadAfter(t *testing.T) {
 }
 
 // The race detector fails this if a reader can see a snapshot being edited.
-func TestReadWhileReloading(t *testing.T) {
+func TestReadWhileChanging(t *testing.T) {
 	var m Memory
 	reload(t, &m, always(environment("a", true)))
 	var readers sync.WaitGroup
@@ -155,6 +155,8 @@ func TestReadWhileReloading(t *testing.T) {
 	}
 	for i := range 200 {
 		reload(t, &m, always(environment("a", i%2 == 0)))
+		put(t, &m, checkout, flagAt(int64(i+1), true))
+		m.RevokeKey(store.HashKey("b"))
 	}
 	close(done)
 	readers.Wait()
@@ -211,7 +213,10 @@ func duringReload(t *testing.T, m *Memory, before, after store.Environment, chan
 	<-reading
 
 	changed := make(chan struct{})
-	go func() { change(); close(changed) }()
+	go func() {
+		defer close(changed) // also when change ends the test with Fatal
+		change()
+	}()
 	select {
 	case <-changed:
 	case <-time.After(100 * time.Millisecond):
@@ -349,6 +354,28 @@ func TestChangesAtTheSameTime(t *testing.T) {
 	for i := range 50 {
 		isOn(t, &m, "a", fmt.Sprintf("flag-%d", i))
 	}
+}
+
+// Each try gets its own 30 seconds, or one change could cancel a slow reload.
+func TestSlowReloadStartsAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var m Memory
+		slow := func(ctx context.Context) ([]store.Environment, error) {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(20 * time.Second):
+				return []store.Environment{environment("a", true)}, nil
+			}
+		}
+		time.AfterFunc(10*time.Second, func() { m.RevokeKey(store.HashKey("b")) })
+		start := time.Now()
+		m.ReloadAfter(t.Context(), slow, 0)
+		if took := time.Since(start); took != 40*time.Second {
+			t.Errorf("took %s, want two tries of 20 seconds", took)
+		}
+		find(t, &m, "a")
+	})
 }
 
 func TestReloadStopsWhenToldTo(t *testing.T) {
