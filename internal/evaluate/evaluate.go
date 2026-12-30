@@ -41,12 +41,16 @@ type Decision struct {
 // the flag does not exist. want is the type that the application's code expects.
 func Decide(flag *Flag, want ValueType, person Person) Decision {
 	switch {
-	case flag == nil || flag.Validate() != nil:
+	case flag == nil:
 		return Decision{Reason: FlagNotFound}
 	case flag.Type != want:
 		return Decision{Reason: TypeMismatch}
-	case !flag.Enabled:
+	// This comes before Validate, so that a stop works even when a rule needs a
+	// newer version than this one. The code's default could be on.
+	case !flag.Enabled && flag.has(flag.OffVariant):
 		return Decision{Variant: flag.OffVariant, Reason: Disabled}
+	case flag.Validate() != nil:
+		return Decision{Reason: FlagNotFound}
 	}
 
 	for _, rule := range flag.Rules {

@@ -46,9 +46,10 @@ The steps run in this order, and the first match wins:
 
 1. An override in the application’s settings is used if there is one.
 2. If there are no rules yet, the flag is unknown, or its type is wrong, the default in the code is used.
-3. If the flag is off, everyone gets its off value.
-4. The first rule whose conditions all match decides.
-5. If no rule matches, the flag’s own default decides.
+3. If the flag is off and its off value exists, everyone gets that value, even if this version of the SDK does not understand its rules.
+4. If the flag contains anything this version does not understand, or its settings are broken (for example, a value that does not exist), the default in the code is used.
+5. The first rule whose conditions all match decides.
+6. If no rule matches, the flag’s own default decides.
 
 A rule or default gives one value, or a percentage. For a percentage, the SHA-256 result becomes a number from 0 to 9,999, and 10% means “below 1,000”. Raising it to 30% keeps everyone below 1,000 in. A person without an ID is left out.
 
@@ -76,7 +77,7 @@ This formula was tested on 100,000 random IDs with three different random texts.
 - **A stolen SDK key** exposes that environment’s rules, including provider IDs. Create a second key, switch the marketplace to it, then revoke the first.
 - **A stolen admin token** can change every flag. Revoke it with a command on the server, then check the history for its name.
 - **History is protected by the database.** The service’s database user can add history but cannot change or delete it. A second database user, used only to update the tables before a deployment, owns them.
-- **IDs only.** A rule value containing `@` is refused. Software cannot recognise a name, so that part relies on you.
+- **IDs only.** An `@` is refused in rule IDs, attribute names, compared values and variant names. The content a variant returns may contain one, because a support address there can be right. Keeping personal emails out of that content, and people’s names out of everything, relies on you.
 - **Limits.** Repeated failed sign-ins from one address are slowed down (built together with admin tokens), request sizes are capped, and everything uses HTTPS.
 - **Security level.** OWASP ASVS level 1 is proposed as the checklist for this release.
 
