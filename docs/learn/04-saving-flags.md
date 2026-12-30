@@ -47,8 +47,11 @@ Stopping a flag skips step 2.
   no right to change or delete records. The cost is a second login to look after.
 - **Names in the history are copied, not linked.** A record still makes sense if a
   flag is renamed or removed one day.
-- **An `@` in a rule is refused.** The history is kept forever, so an email address
-  could never be removed from it.
+- **An `@` in a rule or a variant name is refused.** The history is kept forever, so
+  an email address could never be removed from it. The reason never repeats the
+  refused text, because reasons may reach a log. The cost is that a harmless `@` is
+  refused too. The content a variant returns is not checked, because a support
+  address there can be right.
 
 ## Try it
 

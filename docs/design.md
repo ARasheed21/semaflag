@@ -76,7 +76,7 @@ This formula was tested on 100,000 random IDs with three different random texts.
 - **A stolen SDK key** exposes that environment’s rules, including provider IDs. Create a second key, switch the marketplace to it, then revoke the first.
 - **A stolen admin token** can change every flag. Revoke it with a command on the server, then check the history for its name.
 - **History is protected by the database.** The service’s database user can add history but cannot change or delete it. A second database user, used only to update the tables before a deployment, owns them.
-- **IDs only.** A rule value containing `@` is refused. Software cannot recognise a name, so that part relies on you.
+- **IDs only.** An `@` is refused in rule IDs, attribute names, compared values and variant names. The content a variant returns may contain one, because a support address there can be right. Keeping personal emails out of that content, and people’s names out of everything, relies on you.
 - **Limits.** Repeated failed sign-ins from one address are slowed down (built together with admin tokens), request sizes are capped, and everything uses HTTPS.
 - **Security level.** OWASP ASVS level 1 is proposed as the checklist for this release.
 
