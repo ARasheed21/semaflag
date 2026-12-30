@@ -84,6 +84,18 @@ func TestChangeOneEnvironment(t *testing.T) {
 		t.Errorf("got before %+v and after %+v", before, after)
 	}
 
+	// Memory needs the version to tell a newer change from an older one.
+	environments, err := db.Load(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, environment := range environments {
+		want := map[string]int64{"development": 2, "production": 1}[environment.Name]
+		if got := environment.Flags["new-checkout"].Version; got != want {
+			t.Errorf("loaded version %d in %s, want %d", got, environment.Name, want)
+		}
+	}
+
 	// Production still has its first version and is off, so stopping it is no change.
 	version, err = db.StopFlag(t.Context(), "sara", production)
 	if err != nil || version != 1 {
